@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../widgets/auth_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
@@ -25,9 +27,36 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return;
+    final result = await authTask(context, () async {
+      AuthService.instance.remember = _keepSignedIn;
+      try {
+        final result = await AuthService.instance.request('auth/login', {
+          'identifier': normalizeIdentifier(_emailController.text),
+          'password': _passwordController.text
+        });
+        if (result['user']['role'] !=
+            (_selectedRole == 0 ? 'customer' : 'worker')) {
+          await AuthService.instance.logout();
+          throw ApiException('Select the role associated with your account.');
+        }
+        return result;
+      } on ApiException catch (e) {
+        if (e.data['userId'] != null) return {'userId': e.data['userId']};
+        rethrow;
+      }
+    });
+    if (!mounted || result == null) return;
+    if (result['userId'] != null) {
+      Navigator.of(context).pushNamed(AppRoutes.signupVerifyPhone, arguments: {
+        'userId': result['userId'],
+        'phone': _emailController.text,
+        'resume': true
+      });
+    } else {
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
     }
   }
 
@@ -193,8 +222,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 // Keep signed in
                 GestureDetector(
-                  onTap: () =>
-                      setState(() => _keepSignedIn = !_keepSignedIn),
+                  onTap: () => setState(() => _keepSignedIn = !_keepSignedIn),
                   child: Row(
                     children: [
                       Container(
@@ -266,11 +294,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   width: double.infinity,
                   height: 56,
                   child: OutlinedButton(
-                    onPressed: () =>
-                        Navigator.of(context).pushNamed(AppRoutes.loginOtp),
+                    onPressed: () => Navigator.of(context).pushNamed(
+                        AppRoutes.loginOtp,
+                        arguments: _selectedRole == 0 ? 'customer' : 'worker'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.textPrimary,
-                      side: const BorderSide(color: AppColors.border, width: 1.5),
+                      side:
+                          const BorderSide(color: AppColors.border, width: 1.5),
                       shape: const StadiumBorder(),
                       backgroundColor: AppColors.surface,
                     ),
@@ -319,7 +349,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () {},
+                        onPressed: () => authMessage(context,
+                            'Social sign-in is not supported by the current backend.'),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: AppColors.border),
                           shape: const StadiumBorder(),
@@ -356,7 +387,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.apple, color: Colors.black, size: 20),
+                            const Icon(Icons.apple,
+                                color: Colors.black, size: 20),
                             const SizedBox(width: 8),
                             Text(
                               'Apple',

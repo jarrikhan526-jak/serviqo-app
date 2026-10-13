@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../widgets/auth_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
@@ -34,9 +36,34 @@ class _SignupProfileScreenState extends State<SignupProfileScreen> {
     super.dispose();
   }
 
-  void _continue() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.of(context).pushNamed(AppRoutes.signupVerifyPhone);
+  Future<void> _continue() async {
+    if (!_formKey.currentState!.validate()) return;
+    final data = await authTask(context, () async {
+      final phone = normalizePhone(_phoneController.text);
+      final email = _emailController.text.trim().toLowerCase();
+      if (email.isNotEmpty &&
+          !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+        throw ApiException('Enter a valid email address.');
+      }
+      final availability = await AuthService.instance
+          .request('auth/check-availability', {'phone': phone, 'email': email});
+      if (availability['phoneAvailable'] != true) {
+        throw ApiException(
+            'Phone number already registered. Sign in with your password or OTP.');
+      }
+      if (availability['emailAvailable'] != true) {
+        throw ApiException('Email already registered.');
+      }
+      return {
+        'name': _nameController.text.trim(),
+        'phone': phone,
+        'email': email,
+        'role': _role
+      };
+    });
+    if (mounted && data != null) {
+      Navigator.of(context)
+          .pushNamed(AppRoutes.signupPassword, arguments: data);
     }
   }
 
@@ -136,8 +163,9 @@ class _SignupProfileScreenState extends State<SignupProfileScreen> {
                           color: AppColors.textSecondary,
                           size: 20,
                         ),
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Name required' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Name required'
+                            : null,
                       ),
                       const SizedBox(height: 20),
 
@@ -200,8 +228,9 @@ class _SignupProfileScreenState extends State<SignupProfileScreen> {
                                   fontSize: 15,
                                 ),
                               ),
-                              validator: (v) =>
-                                  (v == null || v.length < 10) ? 'Valid phone required' : null,
+                              validator: (v) => (v == null || v.length < 10)
+                                  ? 'Valid phone required'
+                                  : null,
                             ),
                           ),
                         ],

@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../widgets/auth_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
@@ -20,6 +22,22 @@ class _LoginOtpScreenState extends State<LoginOtpScreen> {
     super.dispose();
   }
 
+  Future<void> _send() async {
+    final result = await authTask(context, () async {
+      AuthService.instance.remember = true;
+      final phone = normalizePhone(_phoneController.text);
+      final role =
+          ModalRoute.of(context)?.settings.arguments as String? ?? 'customer';
+      final result = await AuthService.instance
+          .request('auth/request-login-otp', {'phone': phone, 'role': role});
+      return {...result, 'phone': phone, 'mode': 'login', 'role': role};
+    });
+    if (mounted && result != null) {
+      Navigator.of(context)
+          .pushNamed(AppRoutes.signupVerifyPhone, arguments: result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -33,7 +51,7 @@ class _LoginOtpScreenState extends State<LoginOtpScreen> {
               child: AppBackButton(),
             ),
             Expanded(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,7 +194,7 @@ class _LoginOtpScreenState extends State<LoginOtpScreen> {
                                   ),
                                   const TextSpan(
                                     text:
-                                        'No password to remember. Standard SMS rates may apply.',
+                                        'No password to remember. Your code will arrive through WhatsApp.',
                                   ),
                                 ],
                               ),
@@ -195,9 +213,7 @@ class _LoginOtpScreenState extends State<LoginOtpScreen> {
                 children: [
                   PrimaryButton(
                     label: 'Send code',
-                    onPressed: () {
-                      Navigator.of(context).pushNamed(AppRoutes.signupVerifyPhone);
-                    },
+                    onPressed: _send,
                   ),
                   const SizedBox(height: 24),
                 ],

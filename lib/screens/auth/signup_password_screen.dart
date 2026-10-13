@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../widgets/auth_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
@@ -23,9 +25,37 @@ class _SignupPasswordScreenState extends State<SignupPasswordScreen> {
     super.dispose();
   }
 
-  void _createAccount() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.of(context).pushNamed(AppRoutes.signupSuccess);
+  Future<void> _createAccount() async {
+    if (!_formKey.currentState!.validate()) return;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is! Map<String, dynamic>) {
+      authMessage(context, 'Start registration from role selection.');
+      return;
+    }
+    final reset = args['reset'] == true;
+    if (!reset) AuthService.instance.remember = true;
+    final result = await authTask(
+        context,
+        () => AuthService.instance.request(
+            reset ? 'auth/reset-password' : 'auth/signup',
+            reset
+                ? {
+                    'userId': args['userId'],
+                    'otp': args['otp'],
+                    'newPassword': _passwordController.text
+                  }
+                : {...args, 'password': _passwordController.text}));
+    if (mounted && result != null && reset) {
+      authMessage(context, 'Password reset. Sign in with your new password.');
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+      return;
+    }
+    if (mounted && result != null) {
+      _passwordController.clear();
+      _confirmController.clear();
+      Navigator.of(context).pushReplacementNamed(AppRoutes.signupVerifyPhone,
+          arguments: {'userId': result['userId'], 'phone': args['phone']});
     }
   }
 
@@ -43,7 +73,7 @@ class _SignupPasswordScreenState extends State<SignupPasswordScreen> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: StepProgressBar(totalSteps: 4, currentStep: 3),
+              child: StepProgressBar(totalSteps: 4, currentStep: 2),
             ),
             const SizedBox(height: 24),
             Expanded(
@@ -69,7 +99,12 @@ class _SignupPasswordScreenState extends State<SignupPasswordScreen> {
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        'Secure your account',
+                        ModalRoute.of(context)?.settings.arguments is Map &&
+                                (ModalRoute.of(context)!.settings.arguments
+                                        as Map)['reset'] ==
+                                    true
+                            ? 'Set a new password'
+                            : 'Secure your account',
                         style: GoogleFonts.inter(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
@@ -79,7 +114,7 @@ class _SignupPasswordScreenState extends State<SignupPasswordScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        "Set a password you'll remember. You can also enable biometric login next.",
+                        "Set a password to secure your account.",
                         style: GoogleFonts.inter(
                           fontSize: 14,
                           color: AppColors.textSecondary,
@@ -87,7 +122,6 @@ class _SignupPasswordScreenState extends State<SignupPasswordScreen> {
                         ),
                       ),
                       const SizedBox(height: 28),
-
                       AppTextField(
                         label: 'Password',
                         hintText: 'At least 8 characters',
@@ -103,7 +137,6 @@ class _SignupPasswordScreenState extends State<SignupPasswordScreen> {
                             : null,
                       ),
                       const SizedBox(height: 20),
-
                       AppTextField(
                         label: 'Confirm password',
                         hintText: 'Re-enter password',
@@ -141,7 +174,12 @@ class _SignupPasswordScreenState extends State<SignupPasswordScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'Create account',
+                            ModalRoute.of(context)?.settings.arguments is Map &&
+                                    (ModalRoute.of(context)!.settings.arguments
+                                            as Map)['reset'] ==
+                                        true
+                                ? 'Reset password'
+                                : 'Create account',
                             style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -149,7 +187,8 @@ class _SignupPasswordScreenState extends State<SignupPasswordScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Icon(Icons.arrow_forward, size: 18, color: Colors.white),
+                          const Icon(Icons.arrow_forward,
+                              size: 18, color: Colors.white),
                         ],
                       ),
                     ),

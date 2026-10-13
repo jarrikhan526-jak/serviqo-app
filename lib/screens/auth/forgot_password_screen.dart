@@ -1,3 +1,6 @@
+import '../../routes/app_routes.dart';
+import '../../services/auth_service.dart';
+import '../../widgets/auth_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
@@ -19,6 +22,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
+  Future<void> _send() async {
+    final result = await authTask(
+        context,
+        () => AuthService.instance.request('auth/forgot-password',
+            {'identifier': normalizeIdentifier(_emailController.text)}));
+    if (mounted && result != null) {
+      Navigator.of(context).pushNamed(AppRoutes.signupVerifyPhone, arguments: {
+        ...result,
+        'phone': _emailController.text,
+        'mode': 'reset'
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -32,7 +49,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               child: AppBackButton(),
             ),
             Expanded(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,7 +80,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      "Enter the email or phone tied to your account. We'll send a reset link.",
+                      "Enter the email or phone tied to your account. We'll send a 6-digit WhatsApp code.",
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         color: AppColors.textSecondary,
@@ -71,7 +88,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                     ),
                     const SizedBox(height: 28),
-
                     AppTextField(
                       label: 'Email or phone',
                       hintText: 'name@example.com or +92...',
@@ -94,9 +110,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     width: double.infinity,
                     height: 56,
                     child: ElevatedButton(
-                      onPressed: () {},
+                      onPressed: _send,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF8A94C8),
+                        backgroundColor: AppColors.navy600,
                         shape: const StadiumBorder(),
                         elevation: 0,
                       ),

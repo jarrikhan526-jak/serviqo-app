@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../widgets/auth_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
@@ -34,7 +36,8 @@ class HomeScreen extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            'Ayesha',
+                            AuthService.instance.user?['name']?.toString() ??
+                                '',
                             style: GoogleFonts.inter(
                               fontSize: 26,
                               fontWeight: FontWeight.bold,
@@ -58,7 +61,8 @@ class HomeScreen extends StatelessWidget {
                     ),
                     child: Center(
                       child: Text(
-                        'A',
+                        (AuthService.instance.user?['name']?.toString() ?? '?')
+                            .substring(0, 1),
                         style: GoogleFonts.inter(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -185,7 +189,8 @@ class HomeScreen extends StatelessWidget {
 
               // Logged in as card
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
@@ -204,7 +209,9 @@ class HomeScreen extends StatelessWidget {
                         children: [
                           const TextSpan(text: 'Logged in as '),
                           TextSpan(
-                            text: 'customer',
+                            text: AuthService.instance.user?['role']
+                                    ?.toString() ??
+                                '',
                             style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -216,8 +223,16 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const Spacer(),
                     GestureDetector(
-                      onTap: () => Navigator.of(context)
-                          .pushReplacementNamed(AppRoutes.login),
+                      onTap: () async {
+                        final result = await authTask(context, () async {
+                          await AuthService.instance.logout();
+                          return true;
+                        });
+                        if (context.mounted && result == true) {
+                          Navigator.of(context).pushNamedAndRemoveUntil(
+                              AppRoutes.login, (_) => false);
+                        }
+                      },
                       child: Text(
                         'Log out',
                         style: GoogleFonts.inter(

@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../widgets/auth_feedback.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -19,6 +21,40 @@ class _SignupVerifyPhoneScreenState extends State<SignupVerifyPhoneScreen> {
   Timer? _timer;
   final _pinController = TextEditingController();
   bool _pinComplete = false;
+  bool _initialized = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized && _args['resume'] == true) {
+      _timer?.cancel();
+      _countdown = 0;
+    }
+    _initialized = true;
+  }
+
+  Map<String, dynamic> get _args =>
+      ModalRoute.of(context)?.settings.arguments is Map<String, dynamic>
+          ? ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>
+          : {};
+  Future<void> _resend() async {
+    final result = await authTask(context, () {
+      if (_args['mode'] == 'reset') {
+        return AuthService.instance.request('auth/forgot-password',
+            {'identifier': normalizeIdentifier(_args['phone'])});
+      }
+      if (_args['mode'] == 'login') {
+        return AuthService.instance.request('auth/request-login-otp',
+            {'phone': _args['phone'], 'role': _args['role']});
+      }
+      return AuthService.instance
+          .request('auth/resend-otp', {'userId': _args['userId']});
+    });
+    if (mounted && result != null) {
+      _pinController.clear();
+      _startTimer();
+      authMessage(context, 'Code sent through WhatsApp.');
+    }
+  }
 
   @override
   void initState() {
@@ -45,14 +81,37 @@ class _SignupVerifyPhoneScreenState extends State<SignupVerifyPhoneScreen> {
     super.dispose();
   }
 
-  void _verify() {
-    Navigator.of(context).pushNamed(AppRoutes.signupPassword);
+  Future<void> _verify() async {
+    if (_args['userId'] is! String) {
+      authMessage(context, 'Request a code first.');
+      return;
+    }
+    if (_args['mode'] == 'reset') {
+      Navigator.of(context).pushNamed(AppRoutes.signupPassword, arguments: {
+        'reset': true,
+        'userId': _args['userId'],
+        'otp': _pinController.text
+      });
+      return;
+    }
+    final result = await authTask(
+        context,
+        () => AuthService.instance.request(
+            _args['mode'] == 'login'
+                ? 'auth/verify-login-otp'
+                : 'auth/verify-otp',
+            {'userId': _args['userId'], 'otp': _pinController.text}));
+    if (mounted && result != null) {
+      Navigator.of(context).pushNamedAndRemoveUntil(
+          _args['mode'] == 'login' ? AppRoutes.home : AppRoutes.signupSuccess,
+          (_) => false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final defaultPinTheme = PinTheme(
-      width: 56,
+      width: (MediaQuery.sizeOf(context).width - 90) / 6,
       height: 56,
       textStyle: GoogleFonts.inter(
         fontSize: 20,
@@ -95,7 +154,7 @@ class _SignupVerifyPhoneScreenState extends State<SignupVerifyPhoneScreen> {
             ),
             const SizedBox(height: 24),
             Expanded(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,9 +191,13 @@ class _SignupVerifyPhoneScreenState extends State<SignupVerifyPhoneScreen> {
                           height: 1.5,
                         ),
                         children: [
-                          const TextSpan(text: 'We sent a 6-digit code to\n'),
                           TextSpan(
-                            text: '+92 3** ****789',
+                              text: _args['resume'] == true
+                                  ? 'Use Resend code to receive a WhatsApp code for\n'
+                                  : 'We sent a WhatsApp code for\n'),
+                          TextSpan(
+                            text: _args['phone']?.toString() ??
+                                'your registered phone',
                             style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -182,7 +245,7 @@ class _SignupVerifyPhoneScreenState extends State<SignupVerifyPhoneScreen> {
                               ),
                             )
                           : GestureDetector(
-                              onTap: _startTimer,
+                              onTap: _resend,
                               child: Text(
                                 'Resend code',
                                 style: GoogleFonts.inter(
@@ -217,7 +280,7 @@ class _SignupVerifyPhoneScreenState extends State<SignupVerifyPhoneScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'Create account',
+                            'Verify code',
                             style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -225,7 +288,8 @@ class _SignupVerifyPhoneScreenState extends State<SignupVerifyPhoneScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Icon(Icons.arrow_forward, size: 18, color: Colors.white),
+                          const Icon(Icons.arrow_forward,
+                              size: 18, color: Colors.white),
                         ],
                       ),
                     ),
@@ -234,7 +298,7 @@ class _SignupVerifyPhoneScreenState extends State<SignupVerifyPhoneScreen> {
                   GestureDetector(
                     onTap: () => Navigator.of(context).pop(),
                     child: Text(
-                      'Wrong number? Change it',
+                      'Back',
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         color: AppColors.textSecondary,

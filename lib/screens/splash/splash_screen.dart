@@ -1,3 +1,5 @@
+import '../../services/auth_service.dart';
+import '../../widgets/auth_feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
@@ -31,9 +33,16 @@ class _SplashScreenState extends State<SplashScreen>
     );
     _controller.forward();
 
-    Future.delayed(const Duration(milliseconds: 2200), () {
+    Future.delayed(const Duration(milliseconds: 2200), () async {
+      bool signedIn = false;
+      try {
+        signedIn = await AuthService.instance.restore();
+      } catch (e) {
+        if (mounted) authMessage(context, e);
+      }
       if (mounted) {
-        Navigator.of(context).pushReplacementNamed(AppRoutes.onboarding);
+        Navigator.of(context).pushReplacementNamed(
+            signedIn ? AppRoutes.home : AppRoutes.onboarding);
       }
     });
   }

@@ -11,6 +11,7 @@ import '../screens/auth/login_otp_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/error_state_screen.dart';
 import '../screens/home/home_screen.dart';
+import '../services/auth_service.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -27,17 +28,21 @@ class AppRoutes {
   static const String home = '/home';
 
   static Map<String, WidgetBuilder> get routes => {
-    splash: (_) => const SplashScreen(),
-    onboarding: (_) => const OnboardingScreen(),
-    roleSelect: (_) => const RoleSelectScreen(),
-    signupProfile: (_) => const SignupProfileScreen(),
-    signupVerifyPhone: (_) => const SignupVerifyPhoneScreen(),
-    signupPassword: (_) => const SignupPasswordScreen(),
-    signupSuccess: (_) => const SignupSuccessScreen(),
-    login: (_) => const LoginScreen(),
-    loginOtp: (_) => const LoginOtpScreen(),
-    forgotPassword: (_) => const ForgotPasswordScreen(),
-    errorState: (_) => const ErrorStateScreen(),
-    home: (_) => const HomeScreen(),
-  };
+        splash: (_) => const SplashScreen(),
+        onboarding: (_) => const OnboardingScreen(),
+        roleSelect: (_) => const RoleSelectScreen(),
+        signupProfile: (_) => const SignupProfileScreen(),
+        signupVerifyPhone: (_) => const SignupVerifyPhoneScreen(),
+        signupPassword: (_) => const SignupPasswordScreen(),
+        signupSuccess: (_) => AuthService.instance.user == null
+            ? const LoginScreen()
+            : const SignupSuccessScreen(),
+        login: (_) => const LoginScreen(),
+        loginOtp: (_) => const LoginOtpScreen(),
+        forgotPassword: (_) => const ForgotPasswordScreen(),
+        errorState: (_) => const ErrorStateScreen(),
+        home: (_) => AuthService.instance.user == null
+            ? const LoginScreen()
+            : const HomeScreen(),
+      };
 }

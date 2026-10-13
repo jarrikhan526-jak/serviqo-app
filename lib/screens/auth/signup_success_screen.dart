@@ -1,3 +1,4 @@
+import '../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
@@ -88,7 +89,7 @@ class _SignupSuccessScreenState extends State<SignupSuccessScreen>
                   child: Column(
                     children: [
                       Text(
-                        "You're in,\nAyesha!",
+                        "You're in,\n${AuthService.instance.user?['name'] ?? ''}!",
                         textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
                           fontSize: 36,
@@ -100,7 +101,9 @@ class _SignupSuccessScreenState extends State<SignupSuccessScreen>
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'You can now hire verified pros across\nPakistan. Need anything fixed today?',
+                        AuthService.instance.user?['role'] == 'worker'
+                            ? 'Your worker account is ready.'
+                            : 'You can now hire verified pros across\nPakistan. Need anything fixed today?',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
                           fontSize: 15,
@@ -131,7 +134,7 @@ class _SignupSuccessScreenState extends State<SignupSuccessScreen>
                             ),
                             const SizedBox(width: 10),
                             Text(
-                              'AI Recruiter is warming up your matches...',
+                              'Your phone number is verified.',
                               style: GoogleFonts.inter(
                                 fontSize: 14,
                                 color: Colors.white,
@@ -152,8 +155,8 @@ class _SignupSuccessScreenState extends State<SignupSuccessScreen>
                   width: double.infinity,
                   height: 56,
                   child: ElevatedButton(
-                    onPressed: () =>
-                        Navigator.of(context).pushReplacementNamed(AppRoutes.home),
+                    onPressed: () => Navigator.of(context)
+                        .pushReplacementNamed(AppRoutes.home),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.cyan500,
                       foregroundColor: AppColors.navy900,
@@ -164,7 +167,9 @@ class _SignupSuccessScreenState extends State<SignupSuccessScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Find a pro',
+                          AuthService.instance.user?['role'] == 'worker'
+                              ? 'Continue'
+                              : 'Find a pro',
                           style: GoogleFonts.inter(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -180,8 +185,8 @@ class _SignupSuccessScreenState extends State<SignupSuccessScreen>
                 ),
                 const SizedBox(height: 16),
                 GestureDetector(
-                  onTap: () =>
-                      Navigator.of(context).pushReplacementNamed(AppRoutes.home),
+                  onTap: () => Navigator.of(context)
+                      .pushReplacementNamed(AppRoutes.home),
                   child: Text(
                     "I'll do this later",
                     style: GoogleFonts.inter(
