@@ -103,7 +103,11 @@ class _SignupVerifyPhoneScreenState extends State<SignupVerifyPhoneScreen> {
             {'userId': _args['userId'], 'otp': _pinController.text}));
     if (mounted && result != null) {
       Navigator.of(context).pushNamedAndRemoveUntil(
-          _args['mode'] == 'login' ? AppRoutes.home : AppRoutes.signupSuccess,
+          _args['mode'] == 'login'
+              ? AppRoutes.home
+              : AuthService.instance.user?['role'] == 'worker'
+                  ? AppRoutes.workerSetup
+                  : AppRoutes.signupSuccess,
           (_) => false);
     }
   }

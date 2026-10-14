@@ -12,6 +12,9 @@ import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/error_state_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../services/auth_service.dart';
+import '../screens/worker/worker_setup_screen.dart';
+import '../screens/worker/worker_profile_screen.dart';
+import '../screens/worker/worker_reviews_screen.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -26,6 +29,8 @@ class AppRoutes {
   static const String forgotPassword = '/forgot-password';
   static const String errorState = '/error';
   static const String home = '/home';
+  static const String workerSetup = '/worker/setup';
+  static const String workerReviews = '/worker/reviews';
 
   static Map<String, WidgetBuilder> get routes => {
         splash: (_) => const SplashScreen(),
@@ -36,13 +41,27 @@ class AppRoutes {
         signupPassword: (_) => const SignupPasswordScreen(),
         signupSuccess: (_) => AuthService.instance.user == null
             ? const LoginScreen()
-            : const SignupSuccessScreen(),
+            : AuthService.instance.user?['role'] == 'worker'
+                ? const WorkerSetupScreen()
+                : const SignupSuccessScreen(),
         login: (_) => const LoginScreen(),
         loginOtp: (_) => const LoginOtpScreen(),
         forgotPassword: (_) => const ForgotPasswordScreen(),
         errorState: (_) => const ErrorStateScreen(),
         home: (_) => AuthService.instance.user == null
             ? const LoginScreen()
-            : const HomeScreen(),
+            : AuthService.instance.user?['role'] == 'worker'
+                ? const WorkerProfileScreen()
+                : const HomeScreen(),
+        workerSetup: (_) => AuthService.instance.user == null
+            ? const LoginScreen()
+            : AuthService.instance.user?['role'] == 'worker'
+                ? const WorkerSetupScreen()
+                : const HomeScreen(),
+        workerReviews: (_) => AuthService.instance.user == null
+            ? const LoginScreen()
+            : AuthService.instance.user?['role'] == 'worker'
+                ? const WorkerReviewsScreen()
+                : const HomeScreen(),
       };
 }

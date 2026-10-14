@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'transport.dart' as transport;
 
@@ -155,8 +157,66 @@ class AuthService {
     return true;
   }
 
+  /// Reuses Module 1's browser cookie/native bearer transport for worker APIs.
+  Future<Map<String, dynamic>> api(String path,
+      {String method = 'GET',
+      Map<String, dynamic>? body,
+      Uint8List? imageBytes,
+      String? imageName,
+      String imageField = 'image'}) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/$path');
+      http.BaseRequest outgoing;
+      if (imageBytes != null) {
+        final multipart = http.MultipartRequest(method, uri);
+        body?.forEach((key, value) => multipart.fields[key] = value.toString());
+        final extension = (imageName ?? '').split('.').last.toLowerCase();
+        final type =
+            extension == 'jpg' || extension == 'jpeg' ? 'jpeg' : extension;
+        multipart.files.add(http.MultipartFile.fromBytes(imageField, imageBytes,
+            filename: imageName, contentType: MediaType('image', type)));
+        outgoing = multipart;
+      } else {
+        final request = http.Request(method, uri);
+        if (body != null) {
+          request.headers['Content-Type'] = 'application/json';
+          request.body = jsonEncode(body);
+        }
+        outgoing = request;
+      }
+      outgoing.headers.addAll(transport.authHeaders());
+      final response = await (() async {
+        final streamed = await _client.send(outgoing);
+        return http.Response.fromStream(streamed);
+      })()
+          .timeout(const Duration(seconds: 60));
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) throw const FormatException();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+            decoded['error']?.toString() ?? 'Unable to save your changes.',
+            status: response.statusCode,
+            data: decoded);
+      }
+      return decoded;
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('The request timed out. Please retry.');
+    } on FormatException {
+      throw ApiException('The server returned an unexpected response.');
+    } catch (_) {
+      throw ApiException(
+          'Cannot connect to Serviqo. Check your connection and try again.');
+    }
+  }
+
   Future<void> logout() async {
     await request('auth/logout', {});
+    await clearSession();
+  }
+
+  Future<void> clearSession() async {
     await transport.clearToken();
     user = null;
     await (await SharedPreferences.getInstance()).remove('serviqo_remember');

@@ -16,6 +16,8 @@ dependencies:
   shared_preferences: ^2.2.2
   http: ^1.2.0
   flutter_secure_storage: ^9.2.0
+  image_picker: ^1.1.2
+  http_parser: ^4.0.2
 
 dev_dependencies:
   flutter_test:
@@ -25,6 +27,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/fonts/
     - assets/images/serviqo_logo.png
     - assets/images/hero_image_1.png
     - assets/images/hero_image_2.png
