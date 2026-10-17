@@ -285,7 +285,7 @@ class _JobsScreenState extends State<JobsScreen> {
                           children: [
                         Text('Track active jobs', style: SqText.cardTitle),
                         SizedBox(height: 2),
-                        Text('Progress, messages and job history · Preview',
+                        Text('Progress, messages and job history',
                             style: SqText.caption),
                       ])),
                   Icon(Icons.chevron_right_rounded, color: AppColors.navy900),

@@ -7,6 +7,7 @@ import 'package:serviqo/models/worker_profile.dart';
 import 'package:serviqo/routes/app_routes.dart';
 import 'package:serviqo/screens/auth/login_screen.dart';
 import 'package:serviqo/screens/home/home_screen.dart';
+import 'package:serviqo/screens/dashboard/dashboard_screens.dart';
 import 'package:serviqo/screens/worker/worker_setup_screen.dart';
 import 'package:serviqo/screens/worker/worker_reviews_screen.dart';
 import 'package:serviqo/services/auth_service.dart';
@@ -134,8 +135,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Build your professional profile'), findsOneWidget);
     await enter(tester, 'City / Service Area', 'Lahore');
-    await enter(
-        tester, 'Professional Bio', 'Residential wiring and repairs.');
+    await enter(tester, 'Professional Bio', 'Residential wiring and repairs.');
     await tester.tap(find.text('Save & Continue'));
     await tester.pumpAndSettle();
     expect(find.text('What are your specialties?'), findsOneWidget);
@@ -234,7 +234,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets(
-      'worker routes preserve customer Home and reject unauthenticated access',
+      'customers land on their dashboard; worker routes reject other roles',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
         home: Builder(
@@ -243,11 +243,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
     AuthService.instance.user = {'role': 'customer', 'name': 'Customer'};
-    await tester.pumpWidget(MaterialApp(
-        home: Builder(
-            builder: (context) => AppRoutes.routes[AppRoutes.home]!(context))));
-    await tester.pumpAndSettle();
-    expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byType(WorkerSetupScreen), findsNothing);
+    Future<Widget> resolve(String route) async {
+      late Widget screen;
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+        screen = AppRoutes.routes[route]!(context);
+        return const SizedBox();
+      })));
+      return screen;
+    }
+
+    expect(await resolve(AppRoutes.home), isA<CustomerDashboardScreen>());
+    expect(
+        await resolve(AppRoutes.workerSetup), isNot(isA<WorkerSetupScreen>()));
+    expect(await resolve(AppRoutes.workerSetup), isA<HomeScreen>());
   });
 }

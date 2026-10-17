@@ -5,7 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:serviqo/demo/job_tracking_demo.dart';
+import 'package:serviqo/models/tracking.dart';
+import 'support/fake_tracking_repository.dart';
 import 'package:serviqo/models/proposal.dart';
 import 'package:serviqo/models/service_job.dart';
 import 'package:serviqo/screens/bidding/available_jobs_screen.dart';
@@ -16,7 +17,12 @@ import 'package:serviqo/screens/bidding/proposal_form_screen.dart';
 import 'package:serviqo/screens/tracking/communication_screens.dart';
 import 'package:serviqo/screens/tracking/customer_tracking_screens.dart';
 import 'package:serviqo/screens/tracking/worker_tracking_screens.dart';
+import 'package:serviqo/models/worker_profile.dart';
+import 'package:serviqo/screens/dashboard/dashboard_screens.dart';
+import 'package:serviqo/screens/recommendations/recommendations_screen.dart';
 import 'package:serviqo/services/bid_service.dart';
+import 'package:serviqo/services/dashboard_service.dart';
+import 'package:serviqo/services/recommendation_service.dart';
 import 'package:serviqo/services/job_service.dart';
 import 'package:serviqo/theme/app_theme.dart';
 
@@ -75,7 +81,8 @@ class FakeJobService extends JobService {
       String category = '',
       String city = '',
       String query = '',
-      int page = 1}) async {
+      int page = 1,
+      int limit = 10}) async {
     lastCategory = category;
     return JobPageData(jobs, 1, 1, jobs.length);
   }
@@ -114,11 +121,88 @@ class FakeBidService extends BidService {
   }
 }
 
-DemoJobTrackingRepository demo({bool worker = false}) =>
-    DemoJobTrackingRepository(
-        worker: worker,
-        latency: Duration.zero,
-        now: DateTime(2026, 10, 15, 12));
+class FakeDashboardService extends DashboardService {
+  @override
+  Future<WorkerDashboardData> worker() async =>
+      const WorkerDashboardData(2, 1, 3, {
+        'isVerified': true,
+        'cnicVerified': true,
+        'rating': 4.8,
+        'totalReviews': 12
+      }, []);
+}
+
+WorkerRecommendation rec(String id, String name, double score,
+        {String city = 'Lahore', int reviews = 12}) =>
+    WorkerRecommendation(
+        worker: {
+          '_id': id,
+          'name': name,
+          'serviceCategory': 'Electrician',
+          'city': city,
+          'skills': [
+            'Fan Installation',
+            'House Wiring',
+            'Switch & Socket Repair'
+          ],
+          'experience': 5,
+          'rating': 4.8,
+          'totalReviews': reviews,
+          'completedJobs': 21,
+          'hourlyRate': 900,
+        },
+        score: score,
+        reasons: [
+          'Offers the requested Electrician service',
+          'Skills match: fan, installation, switch',
+          if (city == 'Lahore') 'Located in Lahore',
+        ],
+        helpfulVotes: 0,
+        notHelpfulVotes: 0);
+
+class FakeRecommendationService extends RecommendationService {
+  final List<(String, bool)> votes = [];
+  bool fail = false;
+  @override
+  Future<RecommendationResult> forJob(String jobId) async {
+    if (fail) {
+      throw Exception(
+          'Recommendations are temporarily unavailable. Please try again.');
+    }
+    return RecommendationResult('gemini_hybrid', [
+      'ceiling fan installation',
+      'switch wiring'
+    ], [
+      rec('w1', 'Ahmed Khan', 81.4),
+      rec('w2', 'Usman Ali', 44.8, city: 'Rawalpindi', reviews: 0),
+    ]);
+  }
+
+  @override
+  Future<void> feedback(String jobId, String workerId, bool helpful) async =>
+      votes.add((workerId, helpful));
+
+  @override
+  Future<(WorkerProfile, List<WorkerReview>)> workerProfile(
+          String workerId) async =>
+      (
+        WorkerProfile({
+          '_id': workerId,
+          'name': 'Ahmed Khan',
+          'serviceCategory': 'Electrician',
+          'city': 'Lahore',
+          'bio': 'Residential wiring and fan installation.',
+          'experience': 5,
+          'skills': ['Fan Installation', 'House Wiring'],
+          'rating': 4.8,
+          'totalReviews': 12,
+        }),
+        <WorkerReview>[]
+      );
+}
+
+FakeTrackingRepository demo({bool worker = false}) =>
+    FakeTrackingRepository(worker: worker);
 
 void main() {
   setUpAll(() async {
@@ -154,7 +238,9 @@ void main() {
             home: child)));
     await tester.pumpAndSettle();
     final error = tester.takeException();
-    expect(error, isNull, reason: "$name: ${error is FlutterError ? error.diagnostics.map((d) => d.toString()).join(" | ") : error}");
+    expect(error, isNull,
+        reason:
+            "$name: ${error is FlutterError ? error.diagnostics.map((d) => d.toString()).join(" | ") : error}");
   }
 
   Future<void> reveal(WidgetTester tester, Finder finder) async {
@@ -256,27 +342,37 @@ void main() {
         args: ProposalArgs(sinkJob, bid('b1', 'pending', 3500))),
     'm5-01-active-jobs': () => ActiveJobsScreen(repository: demo()),
     'm5-02-track-job': () =>
-        TrackJobScreen(repository: demo(), jobId: 'demo-sink'),
-    'm5-02-track-awaiting': () =>
-        TrackJobScreen(repository: demo(), jobId: 'demo-fan'),
+        TrackJobScreen(repository: demo(), jobId: 'job-sink'),
     'm5-03-assigned-jobs': () =>
         AssignedJobsScreen(repository: demo(worker: true)),
     'm5-04-assigned-detail': () => AssignedJobDetailScreen(
-        repository: demo(worker: true), jobId: 'demo-fan'),
-    'm5-05-update-status': () => UpdateJobStatusScreen(
-        repository: demo(worker: true), jobId: 'demo-fan'),
+        repository: demo(worker: true), jobId: 'job-fan'),
+    'm5-05-update-status': () =>
+        UpdateJobStatusScreen(repository: demo(worker: true), jobId: 'job-fan'),
     'm5-06-notifications': () =>
         NotificationsScreen(repository: demo(), worker: false),
     'm5-07-messages': () =>
         MessagesInboxScreen(repository: demo(), worker: false),
     'm5-08-conversation': () => ConversationScreen(
-        repository: demo(), conversationId: 'demo-c-bilal', worker: false),
-    'm5-09-mark-completed': () => MarkCompletedScreen(
-        repository: demo(worker: true), jobId: 'demo-wiring'),
+        repository: demo(), conversationId: 'c-sink', worker: false),
+    'm5-09-mark-completed': () =>
+        MarkCompletedScreen(repository: demo(worker: true), jobId: 'job-fan'),
     'm5-10-confirm-completion': () =>
-        ConfirmCompletionScreen(repository: demo(), jobId: 'demo-fan'),
+        ConfirmCompletionScreen(repository: demo(), jobId: 'job-fan'),
     'm5-12-job-history': () =>
-        JobHistoryScreen(repository: demo(), jobId: 'demo-switch'),
+        JobHistoryScreen(repository: demo(), jobId: 'job-switch'),
+    'm7-customer-dashboard': () => CustomerDashboardScreen(
+        jobs: FakeJobService([openJob, sinkJob]), repository: demo()),
+    'm7-worker-dashboard': () => WorkerDashboardScreen(
+        service: FakeDashboardService(),
+        jobs: FakeJobService([openJob]),
+        repository: demo(worker: true)),
+    'm9-recommendations': () => RecommendationsScreen(
+        jobId: 'job-open',
+        jobs: FakeJobService([openJob]),
+        service: FakeRecommendationService()),
+    'm9-worker-profile': () => WorkerPublicProfileScreen(
+        workerId: 'w1', service: FakeRecommendationService()),
   };
 
   for (final width in [360.0, 393.0, 412.0]) {
@@ -294,9 +390,9 @@ void main() {
         }
         // Screen 11 needs a confirmed job.
         final repo = demo();
-        await repo.confirmCompletion('demo-fan');
+        await repo.confirmCompletion('job-fan');
         await app(
-            tester, JobCompletedScreen(repository: repo, jobId: 'demo-fan'),
+            tester, JobCompletedScreen(repository: repo, jobId: 'job-fan'),
             width: width, scale: scale);
         if (width == 393 && scale == 1) {
           await capture(tester, 'm5-11-job-completed');
@@ -386,32 +482,30 @@ void main() {
     expect(pushed.last, '/work/jobs/detail');
   });
 
-  testWidgets('worker lifecycle: start work, then submit completion',
+  testWidgets('worker completion report is a message; job stays in progress',
       (tester) async {
     addTearDown(tester.view.resetPhysicalSize);
     final repo = demo(worker: true);
-    expect(repo.job('demo-fan')!.stage, TrackStage.assigned);
-    await repo.startWork('demo-fan');
-    expect(repo.job('demo-fan')!.stage, TrackStage.inProgress);
-    await app(tester, MarkCompletedScreen(repository: repo, jobId: 'demo-fan'));
-    // Simulated failure keeps the entered text.
+    await app(tester, MarkCompletedScreen(repository: repo, jobId: 'job-fan'));
+    await tester.enterText(find.byType(TextFormField),
+        'Ceiling fan installed and tested for proper operation.');
+    // A failed send keeps the text and does not leave the form.
     repo.failNextAction = true;
-    await tester.ensureVisible(find.text('Submit Completion'));
-    await tester.tap(find.text('Submit Completion'));
+    await tester.ensureVisible(find.text('Send to Customer'));
+    await tester.tap(find.text('Send to Customer'));
     await tester.pumpAndSettle();
-    expect(repo.job('demo-fan')!.awaitingConfirmation, isFalse);
-    expect(find.textContaining('Ceiling fan installed successfully'),
-        findsOneWidget);
+    expect(find.text('Customer notified'), findsNothing);
+    expect(find.textContaining('Ceiling fan installed'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Submit Completion'));
+    await tester.tap(find.text('Send to Customer'));
     await tester.pumpAndSettle();
-    final fan = repo.job('demo-fan')!;
-    expect(fan.awaitingConfirmation, isTrue);
-    expect(fan.stage, TrackStage.inProgress,
-        reason: 'worker submission is not customer confirmation');
-    expect(find.text('Completion submitted'), findsOneWidget);
-    await capture(tester, 'm5-09-pending-confirmation');
+    expect(find.text('Customer notified'), findsOneWidget);
+    expect(
+        repo.actions.any((a) => a.startsWith('send:Work finished:')), isTrue);
+    expect(repo.job('job-fan')!.stage, TrackStage.inProgress,
+        reason: 'only the customer can complete a job');
+    await capture(tester, 'm5-09-message-sent');
   });
 
   testWidgets('customer confirmation completes the job; issue path does not',
@@ -419,39 +513,53 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     final repo = demo();
     await app(
-        tester, ConfirmCompletionScreen(repository: repo, jobId: 'demo-fan'));
+        tester, ConfirmCompletionScreen(repository: repo, jobId: 'job-fan'));
     await reveal(tester, find.text('I need to discuss an issue'));
     await tester.tap(find.text('I need to discuss an issue'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Discuss the Issue'));
     await tester.pumpAndSettle();
-    expect(repo.job('demo-fan')!.stage, TrackStage.inProgress);
+    expect(repo.job('job-fan')!.stage, TrackStage.inProgress);
+    expect(repo.actions, contains('open:job-fan'));
     expect(pushed.last, '/messages/conversation');
     await app(
-        tester, ConfirmCompletionScreen(repository: repo, jobId: 'demo-fan'));
+        tester, ConfirmCompletionScreen(repository: repo, jobId: 'job-fan'));
     await tester.tap(find.text('Confirm Completion'));
     await tester.pumpAndSettle();
-    expect(repo.job('demo-fan')!.stage, TrackStage.completed);
+    expect(repo.actions, contains('complete:job-fan'));
+    expect(repo.job('job-fan')!.stage, TrackStage.completed);
     expect(pushed.last, '/tracking/completed');
-    expect(repo.job('demo-fan')!.events.first.title, 'Job Completed');
+    expect(repo.job('job-fan')!.events.first.title, 'Job Completed');
   });
 
-  testWidgets('conversation sends locally, and failed messages can retry',
+  testWidgets('a failed completion keeps the job active and shows the error',
+      (tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    final repo = demo()..failNextAction = true;
+    await app(
+        tester, ConfirmCompletionScreen(repository: repo, jobId: 'job-fan'));
+    await tester.tap(find.text('Confirm Completion'));
+    await tester.pumpAndSettle();
+    expect(find.text('Simulated server error'), findsOneWidget);
+    expect(repo.job('job-fan')!.stage, TrackStage.inProgress);
+  });
+
+  testWidgets(
+      'conversation sends through the repository and failed messages retry',
       (tester) async {
     addTearDown(tester.view.resetPhysicalSize);
     final repo = demo();
     await app(
         tester,
         ConversationScreen(
-            repository: repo, conversationId: 'demo-c-bilal', worker: false));
-    expect(repo.conversation('demo-c-bilal')!.unread, 0);
+            repository: repo, conversationId: 'c-sink', worker: false));
+    expect(repo.actions, contains('load:c-sink'));
     await tester.enterText(find.byType(TextField), 'See you at 10.');
     await tester.pump();
     await tester.tap(find.bySemanticsLabel('Send message'));
     await tester.pumpAndSettle();
     expect(find.text('See you at 10.'), findsOneWidget);
-    expect(repo.conversation('demo-c-bilal')!.messages.last.state,
-        MessageState.sent);
+    expect(repo.messages('c-sink').last.state, MessageState.sent);
     repo.failNextAction = true;
     await tester.enterText(find.byType(TextField), 'Second message');
     await tester.pump();
@@ -463,27 +571,69 @@ void main() {
     expect(find.text('Not sent'), findsNothing);
   });
 
-  testWidgets('notification filters and mark-all-read work on demo data',
-      (tester) async {
+  testWidgets('notification filters and mark-all-read', (tester) async {
     addTearDown(tester.view.resetPhysicalSize);
     final repo = demo();
     await app(tester, NotificationsScreen(repository: repo, worker: false));
     await tester.tap(find.text('Unread'));
     await tester.pumpAndSettle();
-    expect(find.text('New Message'), findsNothing);
+    expect(find.text('Job completed'), findsNothing);
     await tester.tap(find.text('Mark all read'));
     await tester.pumpAndSettle();
-    expect(repo.notifications.every((n) => n.read), isTrue);
+    expect(repo.actions, contains('markAllRead'));
     expect(find.text("You're all caught up"), findsOneWidget);
   });
 
-  testWidgets('history filters separate completed and cancelled jobs',
+  testWidgets('history filters show completed jobs with recorded activity',
       (tester) async {
     addTearDown(tester.view.resetPhysicalSize);
     await app(tester, JobHistoryScreen(repository: demo()));
+    await tester.tap(find.text('Completed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Switch & Socket Repair'), findsOneWidget);
+    expect(find.text('Job Completed'), findsOneWidget);
     await tester.tap(find.text('Cancelled'));
     await tester.pumpAndSettle();
-    expect(find.text('AC Gas Refill'), findsOneWidget);
-    expect(find.text('Job Cancelled'), findsOneWidget);
+    expect(find.text('No jobs in this view'), findsOneWidget);
+  });
+
+  testWidgets(
+      'recommendations run on request, show reasons and record feedback',
+      (tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    final service = FakeRecommendationService();
+    await app(
+        tester,
+        RecommendationsScreen(
+            jobId: 'job-open',
+            jobs: FakeJobService([openJob]),
+            service: service));
+    expect(find.text('Ahmed Khan'), findsNothing,
+        reason: 'nothing is sent for AI analysis until the customer asks');
+    await tester.tap(find.text('Find Recommended Workers'));
+    await tester.pumpAndSettle();
+    expect(find.text('1. Ahmed Khan'), findsOneWidget);
+    expect(find.text('Relevance score 81 / 100'), findsOneWidget);
+    await reveal(tester, find.text('No reviews yet'));
+    expect(find.text('No reviews yet'), findsOneWidget);
+    await capture(tester, 'm9-recommendations-results');
+    await tester.ensureVisible(find.byTooltip('Helpful').first);
+    await tester.tap(find.byTooltip('Helpful').first);
+    await tester.pumpAndSettle();
+    expect(service.votes, [('w1', true)]);
+
+    final failing = FakeRecommendationService()..fail = true;
+    await app(
+        tester,
+        RecommendationsScreen(
+            jobId: 'job-open',
+            jobs: FakeJobService([openJob]),
+            service: failing));
+    await tester.tap(find.text('Find Recommended Workers'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('temporarily unavailable'), findsOneWidget);
+    expect(find.text('Try Again'), findsOneWidget);
+    expect(find.text('1. Ahmed Khan'), findsNothing,
+        reason: 'no recommendations are invented when the service fails');
   });
 }

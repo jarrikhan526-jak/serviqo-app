@@ -26,6 +26,8 @@ const _customerTabs = [
 ];
 
 const _workerTabs = [
+  _NavItem(NavTab.home, 'Home', Icons.home_outlined, Icons.home_rounded,
+      AppRoutes.home),
   _NavItem(NavTab.findJobs, 'Find Jobs', Icons.assignment_outlined,
       Icons.assignment_rounded, AppRoutes.findJobs),
   _NavItem(NavTab.proposals, 'Proposals', Icons.description_outlined,
@@ -33,7 +35,7 @@ const _workerTabs = [
   _NavItem(NavTab.myWork, 'My Jobs', Icons.work_outline_rounded,
       Icons.work_rounded, AppRoutes.assignedJobs),
   _NavItem(NavTab.profile, 'Profile', Icons.person_outline_rounded,
-      Icons.person_rounded, AppRoutes.home),
+      Icons.person_rounded, AppRoutes.workerProfile),
 ];
 
 /// Role-aware bottom navigation matching the reference tab bars.

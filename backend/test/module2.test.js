@@ -36,22 +36,48 @@ test('protected API middleware rejects requests without a session', () => {
   assert.equal(called, false);
 });
 
-test('protected API middleware accepts a valid bearer token', () => {
+function bearer(token) {
+  return { cookies: {}, get: (header) => header === 'authorization' ? `Bearer ${token}` : undefined };
+}
+
+const workerToken = () => createToken({
+  _id: '507f1f77bcf86cd799439011',
+  phone: '03001234567',
+  role: 'worker',
+});
+
+function mockAccount(t, account) {
+  t.mock.method(User, 'findById', () => ({ select: () => ({ lean: async () => account }) }));
+}
+
+test('protected API middleware accepts a valid bearer token for an existing account', async (t) => {
+  mockAccount(t, { role: 'worker', isActive: true });
   const res = response();
   let called = false;
-  const token = createToken({
-    _id: '507f1f77bcf86cd799439011',
-    phone: '03001234567',
-    role: 'worker',
-  });
-  checkAuth(
-    { cookies: {}, get: (header) => header === 'authorization' ? `Bearer ${token}` : undefined },
-    res,
-    () => { called = true; },
-  );
+  await checkAuth(bearer(workerToken()), res, () => { called = true; });
 
-  assert.equal(res.statusCode, 200);
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body));
   assert.equal(called, true);
+});
+
+test('protected API middleware rejects a valid token whose account no longer exists', async (t) => {
+  mockAccount(t, null);
+  const res = response();
+  let called = false;
+  await checkAuth(bearer(workerToken()), res, () => { called = true; });
+
+  assert.equal(res.statusCode, 401);
+  assert.equal(called, false);
+});
+
+test('protected API middleware rejects a suspended account', async (t) => {
+  mockAccount(t, { role: 'worker', isActive: false });
+  const res = response();
+  let called = false;
+  await checkAuth(bearer(workerToken()), res, () => { called = true; });
+
+  assert.equal(res.statusCode, 403);
+  assert.equal(called, false);
 });
 
 test('worker profile updates persist normalized profile fields', async () => {

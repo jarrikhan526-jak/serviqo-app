@@ -1,6 +1,6 @@
 const Job = require('../models/Job');
 const Review = require('../models/Review');
-const { emitToUsers } = require('../services/realtime');
+const { emitToUsers, notifySafely } = require('../services/realtime');
 
 function validateJobInput({ title, description, category, budgetRange, urgency, city, area }) {
   const required = { title, description, category, budgetRange, urgency, city, area };
@@ -165,12 +165,26 @@ async function markJobComplete(req, res) {
     return res.status(400).json({ error: 'Only active jobs can be marked complete' });
   }
 
-  job.status = 'completed';
-  await job.save();
+  // Conditional update: a repeated or concurrent confirmation cannot complete twice.
+  const completed = await Job.findOneAndUpdate(
+    { _id: job._id, customer: job.customer, status: 'active' },
+    { $set: { status: 'completed' } },
+    { new: true },
+  );
+  if (!completed) {
+    return res.status(400).json({ error: 'Only active jobs can be marked complete' });
+  }
+  job.status = completed.status;
+  job.updatedAt = completed.updatedAt;
   emitToUsers([job.customer, job.assignedWorker], 'job:status', {
     jobId: String(job._id),
     status: job.status,
     job,
+  });
+  await notifySafely(job.assignedWorker, 'worker', {
+    type: 'job_completed',
+    title: 'Job completed',
+    message: `The customer confirmed "${job.title}" is complete.`,
   });
 
   return res.json({ message: 'Job marked as completed', job });

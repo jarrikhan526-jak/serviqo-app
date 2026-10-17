@@ -70,7 +70,7 @@ class AccountScreen extends StatelessWidget {
                 SizedBox(width: 14),
                 Expanded(
                     child:
-                        Text('Job History · Preview', style: SqText.cardTitle)),
+                        Text('Job History', style: SqText.cardTitle)),
                 Icon(Icons.chevron_right_rounded),
               ])),
           const SizedBox(height: 8),

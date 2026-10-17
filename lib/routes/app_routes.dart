@@ -19,6 +19,8 @@ import '../screens/jobs/jobs_screen.dart';
 import '../screens/jobs/job_form_screen.dart';
 import '../screens/jobs/job_detail_screen.dart';
 import '../screens/account/account_screen.dart';
+import '../screens/dashboard/dashboard_screens.dart';
+import '../screens/recommendations/recommendations_screen.dart';
 import '../screens/bidding/available_jobs_screen.dart';
 import '../screens/bidding/proposal_form_screen.dart';
 import '../screens/bidding/my_proposals_screen.dart';
@@ -42,6 +44,10 @@ class AppRoutes {
   static const String home = '/home';
   static const String workerSetup = '/worker/setup';
   static const String workerReviews = '/worker/reviews';
+  static const String workerProfile = '/worker/profile';
+  // Module 9 — recommended workers.
+  static const String recommendations = '/jobs/recommendations';
+  static const String workerPublicProfile = '/workers/profile';
   static const String jobs = '/jobs';
   static const String jobCreate = '/jobs/create';
   static const String jobDetail = '/jobs/detail';
@@ -130,8 +136,12 @@ class AppRoutes {
         home: (_) => AuthService.instance.user == null
             ? const LoginScreen()
             : AuthService.instance.user?['role'] == 'worker'
-                ? const WorkerProfileScreen()
-                : const HomeScreen(),
+                ? const WorkerDashboardScreen()
+                : const CustomerDashboardScreen(),
+        workerProfile: (_) => _worker(const WorkerProfileScreen()),
+        recommendations: (_) => _customer(const RecommendationsScreen()),
+        workerPublicProfile: (_) =>
+            _signedIn(const WorkerPublicProfileScreen()),
         workerSetup: (_) => AuthService.instance.user == null
             ? const LoginScreen()
             : AuthService.instance.user?['role'] == 'worker'

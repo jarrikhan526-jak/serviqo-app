@@ -24,3 +24,20 @@ async function createNotification(recipient, values) {
 }
 
 module.exports = { configureRealtime, emitToUser, emitToUsers, createNotification };
+
+const NOTIFICATION_LINKS = { customer: '/dashboard', worker: '/worker/dashboard' };
+
+/**
+ * Records a job/bid notification after the main change has been saved.
+ * A notification failure is logged and never fails the user's request.
+ */
+async function notifySafely(recipient, role, values) {
+  if (!recipient) return;
+  try {
+    await createNotification(recipient, { href: NOTIFICATION_LINKS[role], ...values });
+  } catch (error) {
+    console.error('Notification could not be recorded:', error.message);
+  }
+}
+
+module.exports.notifySafely = notifySafely;

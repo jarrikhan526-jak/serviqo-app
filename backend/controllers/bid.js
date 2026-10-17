@@ -1,7 +1,7 @@
 const Bid = require('../models/Bid');
 const Job = require('../models/Job');
 const User = require('../models/User');
-const { emitToUser, emitToUsers } = require('../services/realtime');
+const { emitToUser, emitToUsers, notifySafely } = require('../services/realtime');
 
 function validateBidInput({ amount, proposal, estimatedDays }) {
   const numericAmount = Number(amount);
@@ -63,6 +63,11 @@ async function submitBid(req, res) {
     bid,
     totalBids: (job.totalBids || 0) + 1,
   });
+  await notifySafely(job.customer, 'customer', {
+    type: 'bid_received',
+    title: 'New proposal received',
+    message: `${bid.worker?.name || 'A worker'} sent an offer for "${job.title}".`,
+  });
 
   return res.status(201).json({ message: 'Bid submitted successfully', bid });
 }
@@ -112,6 +117,11 @@ async function acceptBid(req, res) {
     acceptedBid: bid._id,
   });
 
+  const notSelected = await Bid.find({
+    job: bid.job._id,
+    _id: { $ne: bid._id },
+    status: 'pending',
+  }).select('worker');
   await Bid.updateMany(
     { job: bid.job._id, _id: { $ne: bid._id } },
     { status: 'rejected' }
@@ -126,6 +136,18 @@ async function acceptBid(req, res) {
     status: 'active',
     assignedWorker: String(bid.worker),
   });
+  await notifySafely(bid.worker, 'worker', {
+    type: 'bid_accepted',
+    title: 'Proposal accepted',
+    message: `Your proposal for "${bid.job.title}" was accepted. The job is now active.`,
+  });
+  for (const other of notSelected) {
+    await notifySafely(other.worker, 'worker', {
+      type: 'bid_not_selected',
+      title: 'Proposal not selected',
+      message: `The customer chose another professional for "${bid.job.title}".`,
+    });
+  }
 
   return res.json({ message: 'Bid accepted', bid });
 }
@@ -146,6 +168,11 @@ async function rejectBid(req, res) {
     bidId: String(bid._id),
     jobId: String(bid.job._id),
     status: 'rejected',
+  });
+  await notifySafely(bid.worker, 'worker', {
+    type: 'bid_not_selected',
+    title: 'Proposal not selected',
+    message: `Your proposal for "${bid.job.title}" was not selected.`,
   });
 
   return res.json({ message: 'Bid rejected', bid });

@@ -284,6 +284,57 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                                     ? 'Assigned Worker'
                                     : 'Worker Proposals'),
                             _proposalCard(job),
+                            if (job.status == 'open')
+                              SqCard(
+                                  onTap: () => Navigator.of(context).pushNamed(
+                                      AppRoutes.recommendations,
+                                      arguments: job.id),
+                                  child: const Row(children: [
+                                    SqIconBox(
+                                        icon: Icons.auto_awesome_outlined,
+                                        size: 52,
+                                        teal: true),
+                                    SizedBox(width: 14),
+                                    Expanded(
+                                        child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                          Text('Recommended workers',
+                                              style: SqText.cardTitle),
+                                          SizedBox(height: 3),
+                                          Text(
+                                              'See verified workers that match this request.',
+                                              style: SqText.caption),
+                                        ])),
+                                    Icon(Icons.chevron_right_rounded,
+                                        color: AppColors.navy900),
+                                  ])),
+                            if (job.status == 'active')
+                              SqCard(
+                                  onTap: () => Navigator.of(context).pushNamed(
+                                      AppRoutes.trackJob,
+                                      arguments: job.id),
+                                  child: const Row(children: [
+                                    SqIconBox(
+                                        icon: Icons.track_changes_rounded,
+                                        size: 52),
+                                    SizedBox(width: 14),
+                                    Expanded(
+                                        child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                          Text('Track this job',
+                                              style: SqText.cardTitle),
+                                          SizedBox(height: 3),
+                                          Text(
+                                              'Progress, messages and completion.',
+                                              style: SqText.caption),
+                                        ])),
+                                    Icon(Icons.chevron_right_rounded,
+                                        color: AppColors.navy900),
+                                  ])),
                           ])));
   }
 }

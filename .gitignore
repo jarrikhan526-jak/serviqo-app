@@ -43,3 +43,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+.env
+.env.*
+backend/.env.txt
+node_modules/
+build/
+.dart_tool/

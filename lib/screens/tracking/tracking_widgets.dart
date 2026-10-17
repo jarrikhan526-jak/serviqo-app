@@ -1,33 +1,72 @@
 import 'package:flutter/material.dart';
-import '../../demo/job_tracking_demo.dart';
-import '../../services/auth_service.dart';
+import '../../models/tracking.dart';
+import '../../services/tracking_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/serviqo_ui.dart';
 import '../../widgets/service_glyphs.dart';
 
-/// The demo repository for the signed-in role (Module 5 is frontend-only).
+/// The signed-in account's Module 5 data from the central API.
 JobTrackingRepository trackingFor(JobTrackingRepository? given) =>
-    given ??
-    DemoJobTrackingRepository.forRole(
-        AuthService.instance.user?['role']?.toString());
+    given ?? ApiJobTrackingRepository.forCurrentUser();
 
-SqStatusBadge stageBadge(TrackedJob job) {
-  if (job.awaitingConfirmation) {
-    return const SqStatusBadge(label: 'Completion Sent', tone: SqTone.lavender);
+SqStatusBadge stageBadge(TrackedJob job) => switch (job.stage) {
+      TrackStage.posted =>
+        const SqStatusBadge(label: 'Open', tone: SqTone.teal),
+      TrackStage.inProgress =>
+        const SqStatusBadge(label: 'In Progress', tone: SqTone.blue),
+      TrackStage.completed =>
+        const SqStatusBadge(label: 'Completed', tone: SqTone.green),
+      TrackStage.cancelled =>
+        const SqStatusBadge(label: 'Cancelled', tone: SqTone.red),
+    };
+
+/// Agreed price when a proposal was accepted, otherwise the posted budget.
+String priceLabel(TrackedJob job) =>
+    job.agreedPrice != null ? formatPkr(job.agreedPrice!) : job.budget;
+
+/// Loading / error / empty wrapper shared by the Module 5 lists.
+class TrackingStateView extends StatelessWidget {
+  final JobTrackingRepository repo;
+  final bool empty;
+  final Widget emptyState;
+  final List<Widget> children;
+  const TrackingStateView(
+      {super.key,
+      required this.repo,
+      required this.empty,
+      required this.emptyState,
+      required this.children});
+  @override
+  Widget build(BuildContext context) {
+    if (repo.loading && empty) {
+      return const Padding(
+          padding: EdgeInsets.all(40),
+          child: Center(child: CircularProgressIndicator()));
+    }
+    if (repo.error != null && empty) {
+      return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Column(children: [
+            const SqIconBox(icon: Icons.cloud_off_outlined, size: 64),
+            const SizedBox(height: 14),
+            Text(repo.error.toString(),
+                textAlign: TextAlign.center, style: SqText.body),
+            const SizedBox(height: 16),
+            SqPrimaryButton(label: 'Try again', onPressed: repo.refresh),
+          ]));
+    }
+    if (empty) return emptyState;
+    return Column(children: [
+      if (repo.error != null)
+        Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SqInfoBanner(
+                icon: Icons.cloud_off_outlined,
+                text: 'Showing the last loaded data. ${repo.error}')),
+      ...children,
+    ]);
   }
-  return switch (job.stage) {
-    TrackStage.assigned =>
-      const SqStatusBadge(label: 'Assigned', tone: SqTone.teal),
-    TrackStage.inProgress =>
-      const SqStatusBadge(label: 'In Progress', tone: SqTone.blue),
-    TrackStage.completed =>
-      const SqStatusBadge(label: 'Completed', tone: SqTone.green),
-    TrackStage.cancelled =>
-      const SqStatusBadge(label: 'Cancelled', tone: SqTone.red),
-    TrackStage.posted =>
-      const SqStatusBadge(label: 'Posted', tone: SqTone.grey),
-  };
 }
 
 /// Job card with glyph, title, badge, three meta lines and a footer action.
@@ -46,13 +85,14 @@ class TrackJobCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final lines = workerView
         ? [
-            SqMetaLine(
-                icon: Icons.person_outline_rounded, text: job.customerName),
+            if (job.customerName.isNotEmpty)
+              SqMetaLine(
+                  icon: Icons.person_outline_rounded, text: job.customerName),
             SqMetaLine(icon: Icons.location_on_outlined, text: job.location),
             SqMetaLine(
                 icon: Icons.account_balance_wallet_outlined,
-                text: formatPkr(job.price)),
-            if (job.isActive)
+                text: priceLabel(job)),
+            if (job.isActive && job.schedule.isNotEmpty)
               SqMetaLine(
                   icon: Icons.calendar_today_outlined,
                   text: job.schedule,
@@ -60,12 +100,12 @@ class TrackJobCard extends StatelessWidget {
           ]
         : [
             SqMetaLine(icon: Icons.location_on_outlined, text: job.location),
-            if (job.workerName.isNotEmpty)
+            if (job.hasWorker)
               SqMetaLine(
                   icon: Icons.person_outline_rounded, text: job.workerName),
             SqMetaLine(
                 icon: Icons.account_balance_wallet_outlined,
-                text: job.price == 0 ? 'No agreed price' : formatPkr(job.price),
+                text: priceLabel(job),
                 gap: 0),
           ];
     return SqCard(
@@ -104,7 +144,9 @@ class TrackJobCard extends StatelessWidget {
               const Icon(Icons.calendar_today_outlined,
                   size: 18, color: Sq.muted),
               const SizedBox(width: 10),
-              Expanded(child: Text(job.scheduleDate, style: SqText.meta)),
+              Expanded(
+                  child:
+                      Text(formatDate(job.lastActivity), style: SqText.meta)),
               SqArrowLink(label: actionLabel, onTap: onTap),
             ]),
           ],
@@ -151,60 +193,54 @@ class _Step {
 }
 
 /// Vertical Posted → Assigned → In Progress → Completed tracker (screen 02).
+/// Accepting a proposal assigns the worker and starts the job (status
+/// "active"); only the owning customer can mark it completed.
 class StageProgress extends StatelessWidget {
   final TrackedJob job;
   const StageProgress({super.key, required this.job});
 
   List<_Step> get _steps {
     final s = job.stage;
-    final started = job.startedAt != null;
+    final assigned = s == TrackStage.inProgress || s == TrackStage.completed;
     final done = s == TrackStage.completed;
     return [
       _Step('Posted',
-          [formatDate(job.postedAt), 'Your service request has been posted.'],
+          [formatDate(job.postedAt), 'Your service request was posted.'],
           done: true),
       _Step(
           'Assigned',
-          [
-            '${job.workerName} selected',
-            if (job.assignedAt != null) formatDate(job.assignedAt!),
-            'A worker has been assigned to your job.'
-          ],
-          done: started || done,
-          current: s == TrackStage.assigned),
+          assigned
+              ? [
+                  if (job.hasWorker) '${job.workerName} selected',
+                  if (job.assignedAt != null) formatDate(job.assignedAt!),
+                  'You accepted a proposal for this job.'
+                ]
+              : ['Waiting for you to accept a proposal.'],
+          done: assigned),
       _Step(
           'In Progress',
-          started
+          assigned
               ? [
-                  formatDate(job.startedAt!),
-                  job.awaitingConfirmation
-                      ? 'The worker has finished and submitted a completion update.'
-                      : 'The worker has started the job.'
+                  done
+                      ? 'The assigned worker carried out the job.'
+                      : 'The job is active with your assigned worker.',
+                  if (!done) 'Message your worker for progress updates.'
                 ]
-              : [
-                  'Waiting for work to begin.',
-                  'The worker will update the status once the work starts.'
-                ],
-          done: done || job.awaitingConfirmation,
-          current: s == TrackStage.inProgress && !job.awaitingConfirmation),
+              : ['Starts when a worker is assigned.'],
+          done: done,
+          current: s == TrackStage.inProgress),
       _Step(
           'Completed',
           done
               ? [
-                  formatDate(job.completedAt!),
+                  if (job.completedAt != null) formatDate(job.completedAt!),
                   'You confirmed the work is complete.'
                 ]
-              : job.awaitingConfirmation
-                  ? [
-                      'Pending your confirmation.',
-                      'Review the completion update and confirm the work.'
-                    ]
-                  : [
-                      'Pending completion confirmation.',
-                      "You'll be able to review and confirm once the work is finished."
-                    ],
-          done: done,
-          current: job.awaitingConfirmation),
+              : [
+                  'Pending your confirmation.',
+                  'Confirm once you are satisfied the agreed work is finished.'
+                ],
+          done: done),
     ];
   }
 
@@ -298,7 +334,7 @@ class StageProgress extends StatelessWidget {
                                 for (final (i, line) in step.lines.indexed)
                                   Text(line,
                                       style: i == 0 &&
-                                              step.current &&
+                                              step.done &&
                                               step.title == 'Assigned'
                                           ? SqText.value.copyWith(
                                               fontWeight: FontWeight.w500)
@@ -317,7 +353,6 @@ class StageStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = switch (job.stage) {
       TrackStage.posted => 0,
-      TrackStage.assigned => 1,
       TrackStage.inProgress => 2,
       _ => 3,
     };

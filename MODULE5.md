@@ -1,42 +1,49 @@
-# Module 5 — Job Tracking & Communication (Flutter, frontend only)
+# Module 5 — Job Tracking & Communication (Flutter, backend-integrated)
 
-**The Module 5 backend does not exist yet.** All 12 screens are implemented in Flutter with **clearly labelled sample data held in memory** for the current app session. No Module 5 screen calls the API, and no endpoints were invented. Every screen shows a "Preview with sample data" notice; demo actions never claim that anything was saved, sent or delivered.
+All 12 screens now read and write the central Express API on port 5000 (MongoDB is the source of truth). The earlier in-memory demo layer was removed; tests use an in-memory fake (`test/support/fake_tracking_repository.dart`).
 
-## Architecture
+## Lifecycle (official backend behaviour)
 
-- `lib/demo/job_tracking_demo.dart` — `JobTrackingRepository` (interface) and `DemoJobTrackingRepository` (in-memory, per role, ~450 ms simulated latency, `failNextAction` hook for error states).
-- Screens depend only on the interface (`trackingFor(...)` in `lib/screens/tracking/tracking_widgets.dart`), so a real implementation can replace the demo without widget changes.
-- Customer and worker see different seeds so each role's flow can be demonstrated end to end.
+`open` → **`active`** (customer accepts a proposal: worker assigned, work in progress) → **`completed`** (only the owning customer, `PATCH /api/jobs/:id/complete`).
 
-## Screens
+There is no backend step for a worker to "start work" or "submit completion" (decision: keep the official flow). The worker screens therefore:
 
-| # | Screen | Route | Role |
-| --- | --- | --- | --- |
-| 01 | My Active Jobs | `/tracking/active` | Customer |
-| 02 | Track Job | `/tracking/job` | Customer |
-| 03 | My Assigned Jobs | `/work/assigned` | Worker (bottom nav "My Jobs") |
-| 04 | Assigned Job Details | `/work/assigned/detail` | Worker |
-| 05 | Update Job Status *(no reference image; designed from the system)* | `/work/assigned/status` | Worker |
-| 06 | Notifications | `/notifications` | Both |
-| 07 | Messages Inbox | `/messages` | Both (customer bottom nav "Messages") |
-| 08 | Job Conversation | `/messages/conversation` | Both |
-| 09 | Mark Job as Completed | `/work/assigned/complete` | Worker |
-| 10 | Confirm Job Completion | `/tracking/confirm` | Customer |
-| 11 | Job Completed Successfully | `/tracking/completed` | Customer |
-| 12 | Job History & Activity | `/tracking/history` | Customer |
+- **05 Job Status** shows the real status and what happens next.
+- **09 Finish this job** sends a real completion *message* into the job conversation. The job stays active until the customer confirms.
 
-Lifecycle rules enforced in the demo: Assigned → (worker starts) In Progress → (worker submits completion) In Progress + "Completion Sent" → (customer confirms) Completed. Worker submission never completes a job; "I need to discuss an issue" opens the conversation and leaves the job In Progress. No payment, earnings, ratings or read receipts are shown.
+## Screens → API
 
-## TODO — backend work required before connecting Module 5
+| # | Screen | Data |
+| --- | --- | --- |
+| 01 | My Active Jobs (customer) | `GET /jobs?status=active` + `?status=completed` (50 each) |
+| 02 | Track Job | `GET /jobs/:id` (assigned worker, accepted proposal) |
+| 03 | My Assigned Jobs (worker) | `GET /bids/mine` (accepted) + `GET /jobs/:id` |
+| 04 | Assigned Job Details | `GET /jobs/:id` |
+| 05 | Job Status (worker) | read-only status |
+| 06 | Notifications | `GET /notifications`, `PUT /notifications/read` |
+| 07 | Messages Inbox | `GET /messages/conversations` |
+| 08 | Job Conversation | `GET`/`POST /messages/conversations/:id`; opened with `POST /messages/conversations {participantId, jobId}` |
+| 09 | Finish this job (worker) | sends a message (above) |
+| 10 | Confirm Job Completion | `PATCH /jobs/:id/complete` |
+| 11 | Job Completed | `GET /jobs/:id` |
+| 12 | Job History & Activity | jobs above; events from saved timestamps (posted = job `createdAt`, assigned = accepted proposal `updatedAt`, completed = job `updatedAt` when completed) |
 
-1. Job lifecycle endpoints: start work (assigned worker), submit completion update (note + checklist), customer confirm completion. Today only `PATCH /api/jobs/:id/complete` exists, which completes immediately without a worker submission step.
-2. Activity events per job (posted, assigned, started, completion submitted, confirmed, cancelled) with timestamps.
-3. Notifications feed with read / mark-all-read state, and delivery (push or polling).
-4. Conversations and messages per job between the customer and the assigned worker (the existing `/api/messages` routes and models should be reviewed against these screens).
-5. A cancelled-job record (job deletion currently removes the job entirely).
+Live updates: `lib/services/realtime_service.dart` connects to the existing Socket.IO server (Bearer token on mobile, cookie on web) and refetches from the API on `message:*`, `notification:created`, `job:status` and `bid:*`, and after reconnecting.
 
-Then implement `JobTrackingRepository` against the API and return it from `trackingFor`.
+## Backend changes made (approved)
 
-## Tests
+- **Root-cause fix for web/mobile data mismatch** (`middlewares/auth.js`, `services/socket.js`): sessions are re-checked against the database on every request and socket connection. Tokens for deleted accounts get `401`; suspended accounts get `403`. See "Sync root cause" below.
+- **Notifications** (`services/realtime.js` `notifySafely`, `controllers/bid.js`, `controllers/job.js`): records for proposal received, proposal accepted / not selected, and job completed. A notification failure never fails the request.
+- **Messaging authorisation** (`controllers/message.js`): the owning customer can now open a conversation with the worker *assigned* to the job (previously only the worker could start it, which blocked "Message Worker").
+- **Duplicate completion** (`controllers/job.js`): completion is a conditional update (`status: 'active'` → `completed`), so repeated or concurrent confirmations cannot complete twice.
+- `npm test` now uses `node --test "test/*.test.js"` (the old form fails on Node 24).
 
-`test/module45_test.dart` renders all 12 screens at 360 / 393 / 412 dp and 1× / 2× text, and verifies: start work → submit completion (with a simulated failure that keeps the entered text), customer confirmation vs. the issue path, local send with failure + retry, notification filters and mark-all-read, history filters.
+## Sync root cause
+
+A job created at 06:04 UTC on 17 Oct 2026 belonged to user id `6aca3983…`, which no longer exists in `users` (2 such orphaned jobs found). `checkAuth` previously verified only the JWT signature, so a browser holding a 7-day cookie for a removed account kept creating and listing jobs under that id. Mobile, signing in to the current account, correctly saw only that account's jobs. Web and mobile use the same API and database; the mismatch was the identity, not the transport. The 2 orphaned jobs were left untouched.
+
+## Remaining gaps
+
+- Notifications have no job reference or per-item read endpoint; a tap opens the relevant list, and only "mark all read" changes read state.
+- Customer notification links use `href: '/dashboard'`. The web route was not available to verify.
+- There is no cancelled-job record (deleting an open job removes it), so the "Cancelled" history filter is usually empty.

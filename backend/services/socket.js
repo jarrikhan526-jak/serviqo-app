@@ -5,6 +5,7 @@ const Job = require('../models/Job');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 const { configureRealtime, emitToUser } = require('./realtime');
+const { resolveSessionUser } = require('../middlewares/auth');
 
 function getHandshakeToken(socket) {
   const authToken = socket.handshake.auth?.token;
@@ -25,11 +26,15 @@ function configureSocketServer(httpServer, corsOrigin) {
     },
   });
 
-  io.use((socket, next) => {
-    const user = verifyToken(getHandshakeToken(socket));
-    if (!user) return next(new Error('Unauthorized'));
-    socket.user = user;
-    return next();
+  io.use(async (socket, next) => {
+    try {
+      const session = await resolveSessionUser(verifyToken(getHandshakeToken(socket)));
+      if (session.error) return next(new Error('Unauthorized'));
+      socket.user = session.user;
+      return next();
+    } catch {
+      return next(new Error('Unauthorized'));
+    }
   });
 
   io.on('connection', (socket) => {

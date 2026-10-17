@@ -27,10 +27,11 @@ class JobService {
       String category = '',
       String city = '',
       String query = '',
-      int page = 1}) async {
+      int page = 1,
+      int limit = 10}) async {
     final params = {
       'page': '$page',
-      'limit': '10',
+      'limit': '$limit',
       if (status.isNotEmpty) 'status': status,
       if (category.isNotEmpty) 'category': category,
       if (city.isNotEmpty) 'city': city,

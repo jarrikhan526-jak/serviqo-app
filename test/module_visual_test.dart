@@ -68,7 +68,8 @@ class VisualJobService extends JobService {
       String category = '',
       String city = '',
       String query = '',
-      int page = 1}) async {
+      int page = 1,
+      int limit = 10}) async {
     requestedStatus = status;
     return JobPageData(empty ? [] : [fixtureJob], 1, 1, empty ? 0 : 1);
   }
@@ -290,7 +291,8 @@ void main() {
         await capture(tester, 'job-list', width, scale);
         await checkScroll(tester);
         for (var i = 0; i < 6 && find.text('Open').evaluate().isEmpty; i++) {
-          await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
+          await tester.drag(
+              find.byType(Scrollable).first, const Offset(0, -250));
           await tester.pumpAndSettle();
         }
         await tester.tap(find.text('Open').first);

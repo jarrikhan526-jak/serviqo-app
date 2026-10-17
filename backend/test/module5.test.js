@@ -148,3 +148,40 @@ test('customer can start a job-scoped conversation with a verified recommended w
   assert.equal(created.job, jobId);
   assert.equal(res.statusCode, 200);
 });
+
+function conversationMocks(t, { job, participant }) {
+  t.mock.method(User, 'findById', () => ({ select: async () => participant }));
+  t.mock.method(Job, 'findById', () => ({ select: async () => job }));
+  t.mock.method(Conversation, 'findOne', async () => null);
+  t.mock.method(Conversation, 'create', async (data) => ({ ...data, populate: async () => {} }));
+}
+
+test('owning customer can message the worker assigned to an active job', async (t) => {
+  const customerId = '66d6a2e5e5d00a507b2b7f31';
+  const workerId = '66d6a2e5e5d00a507b2b7f33';
+  conversationMocks(t, {
+    job: { customer: customerId, assignedWorker: workerId, status: 'active' },
+    participant: { _id: workerId, role: 'worker', isActive: true },
+  });
+  const res = response();
+  await messageController.getOrCreateConversation({
+    body: { participantId: workerId, jobId: '66d6a2e5e5d00a507b2b7f34' },
+    user: { _id: customerId, role: 'customer' },
+  }, res);
+  assert.equal(res.statusCode, 200);
+});
+
+test('owning customer cannot message a different worker about an active job', async (t) => {
+  const customerId = '66d6a2e5e5d00a507b2b7f31';
+  const otherWorker = '66d6a2e5e5d00a507b2b7f35';
+  conversationMocks(t, {
+    job: { customer: customerId, assignedWorker: '66d6a2e5e5d00a507b2b7f33', status: 'active' },
+    participant: { _id: otherWorker, role: 'worker', isActive: true, isVerified: true, cnicVerified: true },
+  });
+  const res = response();
+  await messageController.getOrCreateConversation({
+    body: { participantId: otherWorker, jobId: '66d6a2e5e5d00a507b2b7f34' },
+    user: { _id: customerId, role: 'customer' },
+  }, res);
+  assert.equal(res.statusCode, 403);
+});

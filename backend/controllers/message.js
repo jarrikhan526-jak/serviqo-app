@@ -59,12 +59,16 @@ async function getOrCreateConversation(req, res) {
     const isAssignedWorker = req.user.role === 'worker'
       && String(job.assignedWorker) === String(req.user._id)
       && String(otherParticipant._id) === String(job.customer);
+    // FE-3: the owning customer may also message the worker assigned to the job.
+    const isOwnersAssignedWorker = isCustomerOwner
+      && Boolean(job.assignedWorker)
+      && String(job.assignedWorker) === String(otherParticipant._id);
     const isEligibleRecommendedWorker = isCustomerOwner
       && job.status === 'open'
       && otherParticipant.role === 'worker'
       && otherParticipant.isVerified
       && otherParticipant.cnicVerified;
-    if (!isAssignedWorker && !isEligibleRecommendedWorker) {
+    if (!isAssignedWorker && !isOwnersAssignedWorker && !isEligibleRecommendedWorker) {
       return res.status(403).json({ error: 'You cannot start a conversation for this job' });
     }
   }
