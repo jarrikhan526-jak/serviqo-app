@@ -163,18 +163,23 @@ class AuthService {
       Map<String, dynamic>? body,
       Uint8List? imageBytes,
       String? imageName,
+      List<http.MultipartFile>? files,
       String imageField = 'image'}) async {
     try {
       final uri = Uri.parse('$baseUrl/api/$path');
       http.BaseRequest outgoing;
-      if (imageBytes != null) {
+      if (imageBytes != null || files != null) {
         final multipart = http.MultipartRequest(method, uri);
         body?.forEach((key, value) => multipart.fields[key] = value.toString());
-        final extension = (imageName ?? '').split('.').last.toLowerCase();
-        final type =
-            extension == 'jpg' || extension == 'jpeg' ? 'jpeg' : extension;
-        multipart.files.add(http.MultipartFile.fromBytes(imageField, imageBytes,
-            filename: imageName, contentType: MediaType('image', type)));
+        if (imageBytes != null) {
+          final extension = (imageName ?? '').split('.').last.toLowerCase();
+          final type =
+              extension == 'jpg' || extension == 'jpeg' ? 'jpeg' : extension;
+          multipart.files.add(http.MultipartFile.fromBytes(
+              imageField, imageBytes,
+              filename: imageName, contentType: MediaType('image', type)));
+        }
+        if (files != null) multipart.files.addAll(files);
         outgoing = multipart;
       } else {
         final request = http.Request(method, uri);

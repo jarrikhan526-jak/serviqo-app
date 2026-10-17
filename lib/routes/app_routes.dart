@@ -15,6 +15,17 @@ import '../services/auth_service.dart';
 import '../screens/worker/worker_setup_screen.dart';
 import '../screens/worker/worker_profile_screen.dart';
 import '../screens/worker/worker_reviews_screen.dart';
+import '../screens/jobs/jobs_screen.dart';
+import '../screens/jobs/job_form_screen.dart';
+import '../screens/jobs/job_detail_screen.dart';
+import '../screens/account/account_screen.dart';
+import '../screens/bidding/available_jobs_screen.dart';
+import '../screens/bidding/proposal_form_screen.dart';
+import '../screens/bidding/my_proposals_screen.dart';
+import '../screens/bidding/job_proposals_screen.dart';
+import '../screens/tracking/customer_tracking_screens.dart';
+import '../screens/tracking/worker_tracking_screens.dart';
+import '../screens/tracking/communication_screens.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -31,9 +42,77 @@ class AppRoutes {
   static const String home = '/home';
   static const String workerSetup = '/worker/setup';
   static const String workerReviews = '/worker/reviews';
+  static const String jobs = '/jobs';
+  static const String jobCreate = '/jobs/create';
+  static const String jobDetail = '/jobs/detail';
+  static const String account = '/account';
+  // Module 4 — bidding & proposals (real API).
+  static const String findJobs = '/work/jobs';
+  static const String workerJobDetail = '/work/jobs/detail';
+  static const String proposalForm = '/work/proposal/new';
+  static const String myProposals = '/work/proposals';
+  static const String myProposalDetail = '/work/proposals/detail';
+  static const String jobProposals = '/jobs/proposals';
+  static const String proposalDetail = '/jobs/proposals/detail';
+  static const String compareProposals = '/jobs/proposals/compare';
+  static const String confirmSelection = '/jobs/proposals/confirm';
+  // Module 5 — tracking & communication (frontend demo only).
+  static const String activeJobs = '/tracking/active';
+  static const String trackJob = '/tracking/job';
+  static const String assignedJobs = '/work/assigned';
+  static const String assignedJobDetail = '/work/assigned/detail';
+  static const String updateJobStatus = '/work/assigned/status';
+  static const String markCompleted = '/work/assigned/complete';
+  static const String notifications = '/notifications';
+  static const String messages = '/messages';
+  static const String conversation = '/messages/conversation';
+  static const String confirmCompletion = '/tracking/confirm';
+  static const String jobCompleted = '/tracking/completed';
+  static const String jobHistory = '/tracking/history';
+  static Widget _customer(Widget screen) => AuthService.instance.user == null
+      ? const LoginScreen()
+      : AuthService.instance.user?['role'] == 'customer'
+          ? screen
+          : const WorkerProfileScreen();
+
+  static Widget _worker(Widget screen) => AuthService.instance.user == null
+      ? const LoginScreen()
+      : AuthService.instance.user?['role'] == 'worker'
+          ? screen
+          : const HomeScreen();
+
+  static Widget _signedIn(Widget screen) =>
+      AuthService.instance.user == null ? const LoginScreen() : screen;
 
   static Map<String, WidgetBuilder> get routes => {
         splash: (_) => const SplashScreen(),
+        jobs: (_) => _customer(const JobsScreen()),
+        jobCreate: (_) => _customer(const JobFormScreen()),
+        jobDetail: (_) => _customer(const JobDetailScreen()),
+        account: (_) => _customer(const AccountScreen()),
+        // Module 4 — bidding & proposals (real API)
+        findJobs: (_) => _worker(const AvailableJobsScreen()),
+        workerJobDetail: (_) => _worker(const WorkerJobDetailScreen()),
+        proposalForm: (_) => _worker(const ProposalFormScreen()),
+        myProposals: (_) => _worker(const MyProposalsScreen()),
+        myProposalDetail: (_) => _worker(const MyProposalDetailScreen()),
+        jobProposals: (_) => _customer(const JobProposalsScreen()),
+        proposalDetail: (_) => _customer(const ProposalDetailScreen()),
+        compareProposals: (_) => _customer(const CompareProposalsScreen()),
+        confirmSelection: (_) => _customer(const ConfirmSelectionScreen()),
+        // Module 5 — tracking & communication (frontend demo only)
+        activeJobs: (_) => _customer(const ActiveJobsScreen()),
+        trackJob: (_) => _customer(const TrackJobScreen()),
+        confirmCompletion: (_) => _customer(const ConfirmCompletionScreen()),
+        jobCompleted: (_) => _customer(const JobCompletedScreen()),
+        jobHistory: (_) => _customer(const JobHistoryScreen()),
+        assignedJobs: (_) => _worker(const AssignedJobsScreen()),
+        assignedJobDetail: (_) => _worker(const AssignedJobDetailScreen()),
+        updateJobStatus: (_) => _worker(const UpdateJobStatusScreen()),
+        markCompleted: (_) => _worker(const MarkCompletedScreen()),
+        notifications: (_) => _signedIn(const NotificationsScreen()),
+        messages: (_) => _signedIn(const MessagesInboxScreen()),
+        conversation: (_) => _signedIn(const ConversationScreen()),
         onboarding: (_) => const OnboardingScreen(),
         roleSelect: (_) => const RoleSelectScreen(),
         signupProfile: (_) => const SignupProfileScreen(),

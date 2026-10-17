@@ -3,8 +3,10 @@ import '../../models/worker_profile.dart';
 import '../../routes/app_routes.dart';
 import '../../services/worker_service.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/app_nav.dart';
 import '../../widgets/auth_feedback.dart';
-import '../../widgets/common_widgets.dart';
+import '../../widgets/mobile_page.dart';
+import '../../widgets/serviqo_ui.dart';
 import 'worker_widgets.dart';
 
 class WorkerProfileScreen extends StatefulWidget {
@@ -45,41 +47,55 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
 
   @override
   Widget build(BuildContext context) => WorkerPage(
-      title: 'My Worker Profile',
+      title: 'My Profile',
+      centerTitle: true,
+      trailing: _profile == null
+          ? null
+          : SqIconButton(
+              icon: Icons.edit_outlined,
+              tooltip: 'Edit profile',
+              onTap: () => _edit(1)),
+      bottomNav: const AppBottomNav(current: NavTab.profile, role: 'worker'),
       child: _error != null
           ? WorkerError(error: _error!, retry: _load)
           : _profile == null
               ? const Center(child: CircularProgressIndicator())
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(padding: const EdgeInsets.all(20), children: [
-                    if (_profile!.needsSetup)
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: PrimaryButton(
-                              label: 'Complete your profile',
-                              onPressed: () async {
-                                await Navigator.of(context)
-                                    .pushNamed(AppRoutes.workerSetup);
-                                if (mounted) _load();
-                              })),
-                    WorkerProfileBody(
-                        profile: _profile!,
-                        edit: _edit,
-                        showReviews: () => Navigator.of(context).pushNamed(
-                            AppRoutes.workerReviews,
-                            arguments: _profile!.id)),
-                    SecondaryButton(
-                        label: 'Log out',
+              : PageBody(onRefresh: _load, children: [
+                  if (_profile!.needsSetup) ...[
+                    const SqInfoBanner(
+                        circled: true,
+                        icon: Icons.assignment_ind_outlined,
+                        text:
+                            'Complete your category, skills, city and bio so customers can understand your services.'),
+                    const SizedBox(height: 12),
+                    SqPrimaryButton(
+                        label: 'Complete your profile',
                         onPressed: () async {
-                          final done = await authTask(context, () async {
-                            await AuthService.instance.logout();
-                            return true;
-                          });
-                          if (context.mounted && done == true) {
-                            Navigator.of(context).pushNamedAndRemoveUntil(
-                                AppRoutes.login, (_) => false);
-                          }
+                          await Navigator.of(context)
+                              .pushNamed(AppRoutes.workerSetup);
+                          if (mounted) _load();
                         }),
-                  ])));
+                    const SizedBox(height: 20),
+                  ],
+                  WorkerProfileBody(
+                      profile: _profile!,
+                      edit: _edit,
+                      showReviews: () => Navigator.of(context).pushNamed(
+                          AppRoutes.workerReviews,
+                          arguments: _profile!.id)),
+                  const SizedBox(height: 8),
+                  SqSecondaryButton(
+                      label: 'Log out',
+                      icon: Icons.logout_rounded,
+                      onPressed: () async {
+                        final done = await authTask(context, () async {
+                          await AuthService.instance.logout();
+                          return true;
+                        });
+                        if (context.mounted && done == true) {
+                          Navigator.of(context).pushNamedAndRemoveUntil(
+                              AppRoutes.login, (_) => false);
+                        }
+                      }),
+                ]));
 }

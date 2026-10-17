@@ -1,5 +1,6 @@
 import '../../services/auth_service.dart';
 import '../../widgets/auth_feedback.dart';
+import '../../widgets/common_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
@@ -23,7 +24,8 @@ class HomeScreen extends StatelessWidget {
               // Header
               Row(
                 children: [
-                  Column(
+                  Expanded(
+                      child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
@@ -35,7 +37,8 @@ class HomeScreen extends StatelessWidget {
                       ),
                       Row(
                         children: [
-                          Text(
+                          Flexible(
+                              child: Text(
                             AuthService.instance.user?['name']?.toString() ??
                                 '',
                             style: GoogleFonts.inter(
@@ -44,14 +47,14 @@ class HomeScreen extends StatelessWidget {
                               color: AppColors.navy900,
                               letterSpacing: -0.3,
                             ),
-                          ),
+                          )),
                           const SizedBox(width: 6),
                           const Text('👋', style: TextStyle(fontSize: 22)),
                         ],
                       ),
                     ],
-                  ),
-                  const Spacer(),
+                  )),
+                  const SizedBox(width: 12),
                   Container(
                     width: 44,
                     height: 44,
@@ -85,7 +88,7 @@ class HomeScreen extends StatelessWidget {
                     end: Alignment.bottomRight,
                     colors: [Color(0xFF0D1B6E), Color(0xFF007A6E)],
                   ),
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(8),
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.navy600.withOpacity(0.25),
@@ -118,7 +121,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Your kitchen sink leak — 4 plumbers ready in 12 min.',
+                      'Tell us what needs fixing. Connect with skilled professionals.',
                       style: GoogleFonts.inter(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -128,7 +131,8 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     GestureDetector(
-                      onTap: () {},
+                      onTap: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.jobCreate),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 10),
@@ -140,7 +144,7 @@ class HomeScreen extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'View matches',
+                              'Post a Job',
                               style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
@@ -159,6 +163,11 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 28),
 
+              SecondaryButton(
+                  label: 'My Service Requests',
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.jobs)),
+              const SizedBox(height: 24),
               // Quick start label
               Text(
                 'Quick start',
@@ -172,12 +181,15 @@ class HomeScreen extends StatelessWidget {
 
               // Service grid
               GridView.count(
-                crossAxisCount: 2,
+                crossAxisCount: MediaQuery.sizeOf(context).width >= 360 &&
+                        MediaQuery.textScalerOf(context).scale(14) <= 18
+                    ? 2
+                    : 1,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 2.2,
+                mainAxisExtent: 96,
                 children: const [
                   _ServiceCard(emoji: '⚡', label: 'Electrical'),
                   _ServiceCard(emoji: '🔧', label: 'Plumbing'),
@@ -200,7 +212,8 @@ class HomeScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    RichText(
+                    Expanded(
+                        child: RichText(
                       text: TextSpan(
                         style: GoogleFonts.inter(
                           fontSize: 14,
@@ -220,8 +233,8 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ),
-                    const Spacer(),
+                    )),
+                    const SizedBox(width: 12),
                     GestureDetector(
                       onTap: () async {
                         final result = await authTask(context, () async {
@@ -233,14 +246,17 @@ class HomeScreen extends StatelessWidget {
                               AppRoutes.login, (_) => false);
                         }
                       },
-                      child: Text(
-                        'Log out',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.cyan700,
-                        ),
-                      ),
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 16, horizontal: 8),
+                          child: Text(
+                            'Log out',
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.cyan700,
+                            ),
+                          )),
                     ),
                   ],
                 ),
@@ -263,7 +279,13 @@ class _ServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {},
+      onTap: () => Navigator.of(context).pushNamed(AppRoutes.jobCreate,
+          arguments: const {
+            'Electrical': 'Electrician',
+            'Plumbing': 'Plumber',
+            'Cleaning': 'Cleaner',
+            'AC & HVAC': 'AC Technician'
+          }[label]),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.surface,
@@ -282,14 +304,15 @@ class _ServiceCard extends StatelessWidget {
           children: [
             Text(emoji, style: const TextStyle(fontSize: 22)),
             const SizedBox(width: 10),
-            Text(
+            Flexible(
+                child: Text(
               label,
               style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
                 color: AppColors.navy900,
               ),
-            ),
+            )),
           ],
         ),
       ),

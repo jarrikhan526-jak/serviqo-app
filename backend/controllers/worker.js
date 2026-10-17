@@ -30,7 +30,7 @@ async function getWorkerPublicProfile(req, res) {
   const worker = await User.findOne({
     _id: req.params.workerId,
     role: 'worker',
-  }).select('-password -otp -otpExpiry -cnicFront -cnicBack -email -phone');
+  }).select('name profilePicture city role serviceCategory skills bio experience hourlyRate portfolio availability responseTime rating totalReviews completedJobs');
 
   if (!worker) return res.status(404).json({ error: 'Worker not found' });
 
@@ -209,7 +209,8 @@ async function uploadCnic(req, res) {
   if (updates.cnicFront && user.cnicFront) await deleteFromCloudinary(user.cnicFront);
   if (updates.cnicBack && user.cnicBack) await deleteFromCloudinary(user.cnicBack);
 
-  Object.assign(user, updates);
+  Object.assign(user, updates, { cnicVerified: false });
+  user.cnicRejectionReason = undefined;
   await user.save();
 
   return res.json({ message: 'CNIC uploaded successfully', user: {

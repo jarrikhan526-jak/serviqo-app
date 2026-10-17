@@ -111,7 +111,9 @@ void main() {
 
   Future<void> enter(WidgetTester tester, String label, String value) async {
     final field = find.byWidgetPredicate((widget) =>
-        widget is TextField && widget.decoration?.labelText == label);
+        widget is TextField &&
+        (widget.decoration?.labelText == label ||
+            widget.decoration?.hintText == label));
     final target = find.byWidgetPredicate(
         (widget) => widget is AppTextField && widget.label == label);
     final input = field.evaluate().isNotEmpty
@@ -130,17 +132,17 @@ void main() {
     await tester.tap(find.text('Electrician'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Basic Information'), findsOneWidget);
-    await enter(tester, 'City / Service Area *', 'Lahore');
+    expect(find.text('Build your professional profile'), findsOneWidget);
+    await enter(tester, 'City / Service Area', 'Lahore');
     await enter(
-        tester, 'Professional Bio *', 'Residential wiring and repairs.');
-    await tester.tap(find.text('Continue'));
+        tester, 'Professional Bio', 'Residential wiring and repairs.');
+    await tester.tap(find.text('Save & Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Skills & Specializations'), findsOneWidget);
+    expect(find.text('What are your specialties?'), findsOneWidget);
     await tester.tap(find.text('House Wiring'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    await enter(tester, 'Years of Experience *', '4');
+    await enter(tester, 'Years of experience', '4');
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('No work photos yet. You can add them now or later.'),
@@ -150,7 +152,7 @@ void main() {
     await tester.tap(find.byType(Switch).first);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Profile Preview'), findsNWidgets(2));
+    expect(find.text('Profile Preview'), findsOneWidget);
     expect(find.text('Finish setup'), findsOneWidget);
     expect(service.saved['city'], 'Lahore');
     expect(service.saved['skills'], ['House Wiring']);
@@ -172,9 +174,9 @@ void main() {
             service: service, initialStep: 1, imagePicker: picker));
     await tester.tap(find.text('Upload Photo'));
     await tester.pumpAndSettle();
-    await enter(tester, 'City / Service Area *', 'Lahore');
-    await enter(tester, 'Professional Bio *', 'Wiring and repairs');
-    await tester.tap(find.text('Continue'));
+    await enter(tester, 'City / Service Area', 'Lahore');
+    await enter(tester, 'Professional Bio', 'Wiring and repairs');
+    await tester.tap(find.text('Save & Continue'));
     await tester.pumpAndSettle();
     expect(service.uploadedPhoto, bytes);
   });
@@ -215,7 +217,7 @@ void main() {
     await tester.tap(find.text('Plumber'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Select Your Service Category'), findsOneWidget);
+    expect(find.text('What service do you provide?'), findsOneWidget);
     expect(find.text('Unable to save profile'), findsOneWidget);
   });
   testWidgets('reviews show real cards and calculated rating distribution',
